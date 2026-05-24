@@ -1,0 +1,27 @@
+{
+  "name": "opencode-telegram-bot",
+  "version": "0.1.0",
+  "description": "Telegram bot plugin for opencode — chat with opencode from Telegram in real time",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "telegram",
+    "bot"
+  ],
+  "dependencies": {
+    "grammy": "^1.30.0"
+  },
+  "peerDependencies": {
+    "@opencode-ai/plugin": "*",
+    "@opencode-ai/sdk": "*"
+  }
+}
