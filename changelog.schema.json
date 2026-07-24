@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Syntax Loader Changelog",
+  "description": "Schema for changelog.json — public release log of Syntax Client mod autoloader",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["date", "text"],
+    "additionalProperties": false,
+    "properties": {
+      "date": {
+        "type": "string",
+        "description": "Release date in format Mon D, YYYY (e.g. Mar 1, 2026)",
+        "pattern": "^[A-Z][a-z]{2} \\d{1,2}, \\d{4}$"
+      },
+      "text": {
+        "type": "string",
+        "description": "Description of changes. Use \\n for line breaks."
+      }
+    }
+  }
+}
