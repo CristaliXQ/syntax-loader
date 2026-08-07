@@ -13,9 +13,9 @@ Telegram user ──► Bot (grammy) ──► opencode SDK client ──► LLM
 ```
 
 - **Экспорт**: `TelegramBotPlugin` — реализует интерфейс `Plugin` из `@opencode-ai/plugin`
-- **Точка входа**: плагин получает `{ client, app, $ }` от opencode runtime
+- **Точка входа**: плагин получает `{ client, $ }` от opencode runtime (полный контекст: `{ project, client, $, directory, worktree }`)
 - **Сессии**: каждый Telegram чат (chatId) маппится на одну opencode-сессию; маппинг хранится в in-memory `Map<number, string>`
-- **Жизненный цикл**: бот стартует при загрузке плагина; хук `app.cleanup` останавливает бота при завершении opencode
+- **Жизненный цикл**: бот стартует при загрузке плагина; хук `dispose` останавливает бота при завершении opencode
 
 ## ⚙️ Конфигурация
 
@@ -86,7 +86,9 @@ npm install
 
 ### Обработка ответов
 
-1. `extractText(parts)` — извлекает текст из массива response parts, фильтруя элементы с `type === "text"` или наличием поля `text`. Пробует три уровня: `data.parts`, `data.message.parts`, `data.info.parts`
+1. `extractText(parts)` — извлекает текст из массива response parts, фильтруя элементы с `type === "text"` или строковым полем `text`. Пробует три уровня: `data.parts`, `data.message.parts`, `data.info.parts`
+   - По SDK opencode (`@opencode-ai/sdk`) ответ `client.session.prompt` имеет форму `{ info: AssistantMessage, parts: Array<Part> }` — рабочий путь `data.parts`; `data.message.parts` и `data.info.parts` — защитные fallback на случай альтернативной структуры
+   - Фильтр `typeof p.text === "string"` захватывает не только `TextPart` (`type: "text"`), но и `ReasoningPart` (`type: "reasoning"`, тоже имеет поле `text`) — рассуждения модели могут попасть в ответ в Telegram
 2. `chunk(text)` — разбивает длинный текст на части до 4000 символов (запас под лимит Telegram 4096). Ищет последний `\n` в пределах первых 4000 символов: если перенос на позиции ≥ 2000 — режет по нему, иначе (перенос у начала или отсутствует) — режет жёстко по 4000
 
 ### Индикатор набора
@@ -99,6 +101,7 @@ npm install
 - Только текстовые сообщения — фото, голос, стикеры не обрабатываются
 - `drop_pending_updates: true` — сообщения, отправленные пока бот был offline, теряются
 - Ответ модели извлекается эвристикой по трём путям в response; если структура ответа изменится — плагин вернёт `(пустой ответ от модели)`
+- `extractText` захватывает `ReasoningPart` наравне с `TextPart` — рассуждения модели (reasoning) могут отображаться в Telegram вместе с ответом
 - Нет rate limiting — при высоком трафике Telegram может применить собственные ограничения API
 
 ## 🐛 Устранение неполадок
@@ -110,6 +113,7 @@ npm install
 | «(пустой ответ от модели)»              | Модель вернула пустой/неструктурированный ответ | Проверь модель в `opencode.json`, попробуй другую |
 | `Ошибка: ...`                           | Исключение при вызове opencode SDK         | Проверь лог консоли opencode, убедись что сессия активна |
 | Бот не отвечает на старые сообщения    | `drop_pending_updates`                    | Это нормальное поведение; отправь сообщение заново |
+| Бот не останавливается при выходе из opencode | Хук cleanup зарегистрирован не под именем `dispose` | Используй `dispose` (не `app.cleanup` и подобные) — только его вызывает runtime |
 
 ## 🔒 Безопасность
 
@@ -178,4 +182,16 @@ const res = await client.session.prompt({
 })
 ```
 
-Текст ответа извлекается через `extractText()` — она проверяет `data.parts`, `data.message.parts`, `data.info.parts`.
+Текст ответа извлекается через `extractText()` — она проверяет `data.parts`, `data.message.parts`, `data.info.parts`. По SDK opencode рабочий путь — `data.parts` (ответ имеет форму `{ info, parts }`).
+
+**Очистка ресурсов:**
+
+```ts
+return {
+  dispose: async () => {
+    await bot.stop().catch(() => {})
+  },
+}
+```
+
+opencode вызывает хук `dispose` при завершении — это единственный штатный способ остановить бота. Имена вида `app.cleanup` не являются хуками плагина и не вызываются runtime.
