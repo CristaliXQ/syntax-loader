@@ -27,7 +27,7 @@ function extractText(parts: any[]): string {
     .trim()
 }
 
-export const TelegramBotPlugin: Plugin = async ({ client, app, $ }) => {
+export const TelegramBotPlugin: Plugin = async ({ client, $ }) => {
   const token = process.env.TELEGRAM_BOT_TOKEN
   if (!token) {
     console.warn("[telegram-bot] TELEGRAM_BOT_TOKEN is not set — plugin disabled")
@@ -134,7 +134,7 @@ export const TelegramBotPlugin: Plugin = async ({ client, app, $ }) => {
   })
 
   return {
-    "app.cleanup": async () => {
+    dispose: async () => {
       await bot.stop().catch(() => {})
     },
   }
